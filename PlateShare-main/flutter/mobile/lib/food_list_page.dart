@@ -49,6 +49,87 @@ class _FoodListPageState extends State<FoodListPage> {
     return null;
   }
 
+  List<String> _reviewList(dynamic value) {
+    if (value is! List) {
+      return [];
+    }
+
+    return value.map((item) => item.toString()).toList();
+  }
+
+  Widget _buildPlateAiReview(Map<String, dynamic>? review) {
+    if (review == null || review.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Text(
+          'No PlateAI review is available for this listing.',
+          style: TextStyle(color: Colors.black),
+        ),
+      );
+    }
+
+    final safe = review['safe'];
+    final foodConfidence = (review['food_confidence'] as num?)?.toInt();
+    final freshness = (review['freshness'] as num?)?.toInt();
+    final expiration = (review['expiration'] as num?)?.toInt();
+    final allergens = _reviewList(review['allergens']);
+    final constraints = _reviewList(review['constraints']);
+    final aiDescription =
+        (review['ai_description'] ?? review['aiDescription'] ?? '').toString();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (safe is bool)
+            _reviewDetail(
+              'Food safety',
+              safe ? 'Likely safe to eat' : 'Potentially unsafe',
+            ),
+          if (foodConfidence != null)
+            _reviewDetail('Food confidence', '$foodConfidence%'),
+          if (freshness != null)
+            _reviewDetail('Freshness', '$freshness / 10'),
+          if (expiration != null)
+            _reviewDetail(
+              'Estimated expiration',
+              expiration == 1 ? '1 day' : '$expiration days',
+            ),
+          if (aiDescription.isNotEmpty && aiDescription != 'N/A')
+            _reviewDetail('AI description', aiDescription),
+          _reviewListDetail('Possible allergens', allergens),
+          _reviewListDetail('Dietary constraints', constraints),
+        ],
+      ),
+    );
+  }
+
+  Widget _reviewDetail(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: RichText(
+        text: TextSpan(
+          style: const TextStyle(color: Colors.black, fontSize: 14),
+          children: [
+            TextSpan(
+              text: '$label: ',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            TextSpan(text: value),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _reviewListDetail(String label, List<String> values) {
+    return _reviewDetail(
+      label,
+      values.isEmpty ? 'None identified' : values.join(', '),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -411,7 +492,7 @@ class _FoodListPageState extends State<FoodListPage> {
               child: Text(
                 "No food posts available yet.\nOrganizations can create posts in the Post tab.",
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey, fontSize: 16),
+                style: TextStyle(color: Colors.black, fontSize: 16),
               ),
             ),
           );
@@ -423,6 +504,12 @@ class _FoodListPageState extends State<FoodListPage> {
           itemBuilder: (context, index) {
             final listingDoc = listings[index];
             final listing = listingDoc.data();
+            final rawAiReview = listing['ai_metadata'];
+            final aiReview = rawAiReview is Map
+                ? rawAiReview.map(
+                    (key, value) => MapEntry(key.toString(), value),
+                  )
+                : null;
 
             final foodType = (listing['foodName'] ?? '').toString();
 
@@ -464,192 +551,220 @@ class _FoodListPageState extends State<FoodListPage> {
                 borderRadius: BorderRadius.circular(15),
               ),
               elevation: 4,
-              child: Container(
-                height: 280,
-                color: Colors.grey.shade900,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (imageProvider != null)
-                      Image(
+              color: Colors.white,
+              child: Stack(
+                children: [
+                  if (imageProvider != null)
+                    Positioned.fill(
+                      child: Image(
                         image: imageProvider,
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) =>
                             const SizedBox.expand(),
                       ),
-                    ColoredBox(color: Colors.black.withValues(alpha: 0.65)),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // --- ORGANIZATION & FOOD TYPE ---
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    FutureBuilder<String>(
-                                      future: getOrganizationName(
-                                        organizationID,
+                    ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        height: 280,
+                        color: Colors.transparent,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ColoredBox(
+                              color: Colors.white.withValues(alpha: 0.65),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // --- ORGANIZATION & FOOD TYPE ---
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            FutureBuilder<String>(
+                                              future: getOrganizationName(
+                                                organizationID,
+                                              ),
+                                              builder: (context, orgSnapshot) {
+                                                return Text(
+                                                  orgSnapshot.data ??
+                                                      "Loading organization...",
+                                                  style: const TextStyle(
+                                                    color: Colors.black,
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                  overflow: TextOverflow.ellipsis,
+                                                );
+                                              },
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              foodType,
+                                              style: const TextStyle(
+                                                color: Colors.black,
+                                                fontSize: 20,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                      builder: (context, orgSnapshot) {
-                                        return Text(
-                                          orgSnapshot.data ??
-                                              "Loading organization...",
-                                          style: const TextStyle(
-                                            color: Colors.orangeAccent,
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
+                                      if (canManagePost)
+                                        PopupMenuButton<String>(
+                                          icon: const Icon(
+                                            Icons.more_vert,
+                                            color: Colors.black,
                                           ),
-                                          overflow: TextOverflow.ellipsis,
-                                        );
-                                      },
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      foodType,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold,
+                                          onSelected: (value) {
+                                            if (value == 'edit') {
+                                              editFoodListing(
+                                                listingDoc.id,
+                                                foodType,
+                                                description,
+                                                remainingSlots,
+                                              );
+                                            } else if (value == 'delete') {
+                                              deleteFoodListing(listingDoc.id);
+                                            }
+                                          },
+                                          itemBuilder: (context) => const [
+                                            PopupMenuItem<String>(
+                                              value: 'edit',
+                                              child: Text('Edit'),
+                                            ),
+                                            PopupMenuItem<String>(
+                                              value: 'delete',
+                                              child: Text('Delete'),
+                                            ),
+                                          ],
+                                        ),
+                                    ],
+                                  ),
+
+                                  const SizedBox(height: 8),
+
+                                  // --- DATE & TIME SCHEDULE ROW ---
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.calendar_today,
+                                        color: Colors.orange,
+                                        size: 14,
                                       ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        "${date.month}/${date.day}/${date.year}",
+                                        style: const TextStyle(
+                                          color: Colors.black,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      const Icon(
+                                        Icons.access_time,
+                                        color: Colors.orange,
+                                        size: 14,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        "${startTime.format(context)} - ${endTime.format(context)}",
+                                        style: const TextStyle(
+                                          color: Colors.black,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+
+                                  // --- DESCRIPTION ---
+                                  Expanded(
+                                    child: Text(
+                                      description,
+                                      style: const TextStyle(
+                                        color: Colors.black,
+                                        fontSize: 14,
+                                      ),
+                                      maxLines: 3,
                                       overflow: TextOverflow.ellipsis,
                                     ),
-                                  ],
-                                ),
-                              ),
-                              if (canManagePost)
-                                PopupMenuButton<String>(
-                                  icon: const Icon(
-                                    Icons.more_vert,
-                                    color: Colors.white,
                                   ),
-                                  onSelected: (value) {
-                                    if (value == 'edit') {
-                                      editFoodListing(
-                                        listingDoc.id,
-                                        foodType,
-                                        description,
-                                        remainingSlots,
-                                      );
-                                    } else if (value == 'delete') {
-                                      deleteFoodListing(listingDoc.id);
-                                    }
-                                  },
-                                  itemBuilder: (context) => const [
-                                    PopupMenuItem<String>(
-                                      value: 'edit',
-                                      child: Text('Edit'),
-                                    ),
-                                    PopupMenuItem<String>(
-                                      value: 'delete',
-                                      child: Text('Delete'),
-                                    ),
-                                  ],
-                                ),
-                            ],
-                          ),
+                                  const SizedBox(height: 10),
 
-                          const SizedBox(height: 8),
-
-                          // --- DATE & TIME SCHEDULE ROW ---
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.calendar_today,
-                                color: Colors.orange,
-                                size: 14,
+                                  // --- SLOTS & RESERVE BUTTON ---
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        isDepleted
+                                            ? "FULL / NO SLOTS LEFT"
+                                            : "Slots Left: $remainingSlots",
+                                        style: TextStyle(
+                                          color: Colors.black,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                      ElevatedButton.icon(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: isDepleted
+                                              ? Colors.grey
+                                              : Colors.orange,
+                                          foregroundColor: Colors.black,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 8,
+                                          ),
+                                        ),
+                                        onPressed: isDepleted
+                                            ? null
+                                            : () {
+                                                reserveSlot(
+                                                  listingDoc.id,
+                                                  remainingSlots,
+                                                );
+                                              },
+                                        icon: const Icon(Icons.bookmark_add, size: 16),
+                                        label: Text(
+                                          isDepleted ? "Claimed" : "Reserve Slot",
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                "${date.month}/${date.day}/${date.year}",
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 12,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              const Icon(
-                                Icons.access_time,
-                                color: Colors.orange,
-                                size: 14,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                "${startTime.format(context)} - ${endTime.format(context)}",
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-
-                          // --- DESCRIPTION ---
-                          Expanded(
-                            child: Text(
-                              description,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                              ),
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          const SizedBox(height: 10),
-
-                          // --- SLOTS & RESERVE BUTTON ---
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                isDepleted
-                                    ? "FULL / NO SLOTS LEFT"
-                                    : "Slots Left: $remainingSlots",
-                                style: TextStyle(
-                                  color: isDepleted
-                                      ? Colors.redAccent
-                                      : Colors.lightGreenAccent,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: isDepleted
-                                      ? Colors.grey
-                                      : Colors.orange,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-                                ),
-                                onPressed: isDepleted
-                                    ? null
-                                    : () {
-                                        reserveSlot(
-                                          listingDoc.id,
-                                          remainingSlots,
-                                        );
-                                      },
-                                icon: const Icon(Icons.bookmark_add, size: 16),
-                                label: Text(
-                                  isDepleted ? "Claimed" : "Reserve Slot",
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                      ExpansionTile(
+                        backgroundColor: Colors.white.withValues(alpha: 0.65),
+                        collapsedBackgroundColor: Colors.white.withValues(
+                          alpha: 0.65,
+                        ),
+                        title: const Text(
+                          'PlateAI Review',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        leading: const Icon(Icons.auto_awesome),
+                        collapsedIconColor: Colors.orange,
+                        iconColor: Colors.orange,
+                        textColor: Colors.black,
+                        collapsedTextColor: Colors.black,
+                        children: [_buildPlateAiReview(aiReview)],
+                      ),
+                    ],
+                  ),
+                ],
               ),
             );
           },
