@@ -176,8 +176,16 @@ class _FoodListPageState extends State<FoodListPage> {
         final data = snapshot.data();
 
         final quantity = data?['quantity'] as int? ?? 0;
+<<<<<<< HEAD
 
         final reservedBy = List<String>.from(data?['reservedBy'] ?? []);
+=======
+        
+        final rawReservedBy = data?['reservedBy'];
+        final List<String> reservedBy = rawReservedBy is List ? List<String>.from(rawReservedBy):
+                (rawReservedBy is String && rawReservedBy.isNotEmpty)
+                ? [rawReservedBy]:[];
+>>>>>>> 893cb748da1ce82d5e0e198e472d8eaaa25257c1
 
         if (reservedBy.contains(user.uid)) {
           throw Exception('You have already reserved this food listing.');
