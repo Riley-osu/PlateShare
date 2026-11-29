@@ -1,10 +1,16 @@
+#File that handles all communication between firebase database and the render server.
+#contains funtions needed to move data to and from the database.
+
+#firebase imports
 import firebase_admin
 from firebase_admin import credentials, firestore
+#python libraries
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from dataclasses import dataclass, field
 import math
 from typing import List, Optional, Any
+#fastAPI library
 from fastapi import HTTPException
 
 def init_firestore():
@@ -227,6 +233,7 @@ def _adjust_spots(transaction,docRef,delta:int) -> int:
     return remaining
 
 def _change_reservations(listingID: str, delta: int) -> dict:
+    """changes the set reservation count within a listing."""
     if db is None: 
         return UNAUTHORIZED
     try:
