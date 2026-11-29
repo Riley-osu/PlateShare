@@ -10,6 +10,14 @@ import java.io.IOException
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+    private companion object {
+        const val MAX_ADDRESS_RESULTS = 5
+        const val STILLWATER_SOUTH = 36.0
+        const val STILLWATER_WEST = -97.2
+        const val STILLWATER_NORTH = 36.25
+        const val STILLWATER_EAST = -96.9
+    }
+
     private val addressSearchExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -38,12 +46,7 @@ class MainActivity : FlutterActivity() {
 
             addressSearchExecutor.execute {
                 try {
-                    @Suppress("DEPRECATION")
-                    val addresses = Geocoder(this).getFromLocationName(query, 5)
-                        .orEmpty()
-                        .mapNotNull { it.getAddressLine(0)?.trim() }
-                        .filter { it.isNotEmpty() }
-                        .distinct()
+                    val addresses = searchAddressSuggestions(query)
 
                     mainHandler.post { result.success(addresses) }
                 } catch (error: IOException) {
@@ -57,6 +60,33 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun searchAddressSuggestions(query: String): List<String> {
+        val localQuery = if (query.contains("Stillwater", ignoreCase = true)) {
+            query
+        } else {
+            "$query, Stillwater, Oklahoma"
+        }
+
+        return listOf(localQuery, query)
+            .distinct()
+            .flatMap { addressQuery ->
+                Geocoder(this).getFromLocationName(
+                    addressQuery,
+                    MAX_ADDRESS_RESULTS,
+                    STILLWATER_SOUTH,
+                    STILLWATER_WEST,
+                    STILLWATER_NORTH,
+                    STILLWATER_EAST
+                )
+                    .orEmpty()
+                    .mapNotNull { it.getAddressLine(0)?.trim() }
+            }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(MAX_ADDRESS_RESULTS)
     }
 
     override fun onDestroy() {

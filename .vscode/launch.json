@@ -9,32 +9,34 @@
             "name": "Flutter",
             "type": "dart",
             "request": "launch",
+            "cwd": "${workspaceFolder}\\flutter\\mobile",
             "program": "lib/main.dart"
         },
         {
             "name": "Flutter",
             "type": "dart",
             "request": "launch",
+            "cwd": "${workspaceFolder}\\flutter\\mobile",
             "program": "lib/main.dart"
         },
         
         
         {
             "name": "mobile",
-            "cwd": "PlateShare-main(5)\\PlateShare-main\\flutter\\mobile",
+            "cwd": "${workspaceFolder}\\flutter\\mobile",
             "request": "launch",
             "type": "dart"
         },
         {
             "name": "mobile (profile mode)",
-            "cwd": "PlateShare-main(5)\\PlateShare-main\\flutter\\mobile",
+            "cwd": "${workspaceFolder}\\flutter\\mobile",
             "request": "launch",
             "type": "dart",
             "flutterMode": "profile"
         },
         {
             "name": "mobile (release mode)",
-            "cwd": "PlateShare-main(5)\\PlateShare-main\\flutter\\mobile",
+            "cwd": "${workspaceFolder}\\flutter\\mobile",
             "request": "launch",
             "type": "dart",
             "flutterMode": "release"

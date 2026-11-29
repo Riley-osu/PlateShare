@@ -432,7 +432,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
                   onChanged: _onLocationChanged,
                   decoration: InputDecoration(
                     labelText: "Pickup Location",
-                    hintText: "Type an address to see suggestions",
+                    hintText: "Type a place, street, or partial address",
+                    helperText: "Suggestions are focused on Stillwater, OK",
                     border: const OutlineInputBorder(),
                     suffixIcon: _isSearchingAddresses
                         ? const Padding(
