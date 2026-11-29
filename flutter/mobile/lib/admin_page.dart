@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
 import 'user_data.dart';
 
 class AdminPage extends StatefulWidget {
@@ -69,10 +70,7 @@ class _AdminPageState extends State<AdminPage> {
         throw Exception('Invalid organization status.');
       }
 
-      await firestore
-          .collection('organizations')
-          .doc(organizationID)
-          .update({
+      await firestore.collection('organizations').doc(organizationID).update({
         'status': newStatus,
       });
 
@@ -90,11 +88,8 @@ class _AdminPageState extends State<AdminPage> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error: $e'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Error: $e')));
     } finally {
       if (mounted) {
         setState(() {
@@ -107,8 +102,7 @@ class _AdminPageState extends State<AdminPage> {
   @override
   Widget build(BuildContext context) {
     if (!widget.adminFlag) {
-      return const Center(child: Text('Admin Access Required'),
-      );
+      return const Center(child: Text('Admin Access Required'));
     }
 
     return Padding(
@@ -116,21 +110,6 @@ class _AdminPageState extends State<AdminPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Card(
-            color: Colors.grey.shade100,
-            child: SwitchListTile(
-              title: const Text(
-                "Admin Access Credentials",
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: Text(widget.adminFlag
-                  ? "Status: Granted (Access Enabled)"
-                  : "Status: Restricted (Access Disabled)"),
-              value: widget.adminFlag,
-              onChanged: null,
-            ),
-          ),
-          const Divider(height: 30),
           Expanded(
             child: widget.adminFlag
                 ? DefaultTabController(
@@ -143,18 +122,16 @@ class _AdminPageState extends State<AdminPage> {
                               icon: Icon(Icons.how_to_reg),
                               text: "Approve Orgs",
                             ),
-                            Tab(
-                              icon: Icon(Icons.people),
-                              text: "Member List",
-                            ),
+                            Tab(icon: Icon(Icons.people), text: "Member List"),
                           ],
                         ),
-                         Expanded(
+                        Expanded(
                           child: TabBarView(
                             children: [
                               // Tab 1: Approve Orgs
                               StreamBuilder<
-                                  QuerySnapshot<Map<String, dynamic>>>(
+                                QuerySnapshot<Map<String, dynamic>>
+                              >(
                                 stream: getPendingOrgs(),
                                 builder: (context, snapshot) {
                                   if (snapshot.hasError) {
@@ -202,9 +179,7 @@ class _AdminPageState extends State<AdminPage> {
                                                 "Unknown Org",
                                           ),
                                           subtitle: Text(
-                                            orgData['ownerID']
-                                                    as String? ??
-                                                '',
+                                            orgData['ownerID'] as String? ?? '',
                                           ),
                                           trailing: Row(
                                             mainAxisSize: MainAxisSize.min,
@@ -262,80 +237,103 @@ class _AdminPageState extends State<AdminPage> {
                                   ),
                                   const SizedBox(height: 10),
                                   Expanded(
-                                    child: StreamBuilder<
-                                        QuerySnapshot<Map<String, dynamic>>>(
-                                      stream: getMembers(),
-                                      builder: (context, snapshot) {
-                                        if (snapshot.hasError) {
-                                          return Center(
-                                            child: Text(
-                                              'Error loading members: ${snapshot.error}',
-                                            ),
-                                          );
-                                        }
+                                    child:
+                                        StreamBuilder<
+                                          QuerySnapshot<Map<String, dynamic>>
+                                        >(
+                                          stream: getMembers(),
+                                          builder: (context, snapshot) {
+                                            if (snapshot.hasError) {
+                                              return Center(
+                                                child: Text(
+                                                  'Error loading members: ${snapshot.error}',
+                                                ),
+                                              );
+                                            }
 
-                                        if (!snapshot.hasData) {
-                                          return const Center(
-                                            child:
-                                                CircularProgressIndicator(),
-                                                );
-                                        }
+                                            if (!snapshot.hasData) {
+                                              return const Center(
+                                                child:
+                                                    CircularProgressIndicator(),
+                                              );
+                                            }
 
-                                        final search = widget
-                                            .searchController.text
-                                            .trim()
-                                            .toLowerCase();
+                                            final search = widget
+                                                .searchController
+                                                .text
+                                                .trim()
+                                                .toLowerCase();
 
-                                        final filteredMembers =
-                                            snapshot.data!.docs.where((doc) {
-                                          final data = doc.data();
-                                          final email =
-                                              (data['email'] as String? ?? '')
-                                                  .toLowerCase();
-                                          final username =
-                                              (data['username'] as String? ?? '')
-                                                  .toLowerCase();
-                                          final firstName =
-                                              (data['firstName'] as String? ?? '')
-                                                  .toLowerCase();
-                                          final lastName =
-                                              (data['lastName'] as String? ?? '')
-                                                  .toLowerCase();
+                                            final filteredMembers = snapshot
+                                                .data!
+                                                .docs
+                                                .where((doc) {
+                                                  final data = doc.data();
+                                                  final email =
+                                                      (data['email']
+                                                                  as String? ??
+                                                              '')
+                                                          .toLowerCase();
+                                                  final username =
+                                                      (data['username']
+                                                                  as String? ??
+                                                              '')
+                                                          .toLowerCase();
+                                                  final firstName =
+                                                      (data['firstName']
+                                                                  as String? ??
+                                                              '')
+                                                          .toLowerCase();
+                                                  final lastName =
+                                                      (data['lastName']
+                                                                  as String? ??
+                                                              '')
+                                                          .toLowerCase();
 
-                                          return email.contains(search) ||
-                                              username.contains(search) ||
-                                              firstName.contains(search) ||
-                                              lastName.contains(search);
-                                            }).toList();
+                                                  return email.contains(
+                                                        search,
+                                                      ) ||
+                                                      username.contains(
+                                                        search,
+                                                      ) ||
+                                                      firstName.contains(
+                                                        search,
+                                                      ) ||
+                                                      lastName.contains(search);
+                                                })
+                                                .toList();
 
                                             return ListView.builder(
                                               itemCount: filteredMembers.length,
                                               itemBuilder: (context, index) {
                                                 final memberDoc =
                                                     filteredMembers[index];
-                                                final member =
-                                                    UserData.fromMap(
+                                                final member = UserData.fromMap(
                                                   memberDoc.id,
                                                   memberDoc.data(),
                                                 );
-                                                
+
                                                 return ListTile(
                                                   leading: Icon(
-                                                    member.isOrganization ? Icons.business : Icons.person,
-                                                    color: member.isOrganization ? Colors.orange : Colors.blue,
+                                                    member.isOrganization
+                                                        ? Icons.business
+                                                        : Icons.person,
+                                                    color: member.isOrganization
+                                                        ? Colors.orange
+                                                        : Colors.blue,
                                                   ),
 
                                                   title: Text(member.email),
                                                   subtitle: Text(
                                                     member.isOrganization
-                                                    ? "Organization: ${member.orgName ?? 'N/A'}"
-                                                    : "Student/Member",
+                                                        ? "Organization: ${member.orgName ?? 'N/A'}"
+                                                        : "Student/Member",
                                                   ),
-                                                ); 
+                                                );
                                               },
-                                            );    
-                                      },
-                                    ),
+                                            );
+                                          },
+                                        ),
                                   ),
                                 ],
                               ),

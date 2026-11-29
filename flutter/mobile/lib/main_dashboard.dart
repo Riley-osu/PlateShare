@@ -23,7 +23,8 @@ class MainDashboard extends StatefulWidget {
 
 class _MainDashboardState extends State<MainDashboard> {
   int _selectedIndex = 0;
-  
+  String? _selectedListingId;
+
   final TextEditingController searchController = TextEditingController();
 
   @override
@@ -48,7 +49,7 @@ class _MainDashboardState extends State<MainDashboard> {
   @override
   Widget build(BuildContext context) {
     final isAdmin = widget.currentUser.admin;
-    
+
     String titleText = "Dashboard";
     if (_selectedIndex == 0) titleText = "Food List View";
     if (_selectedIndex == 1) titleText = "Map View";
@@ -64,16 +65,27 @@ class _MainDashboardState extends State<MainDashboard> {
             icon: const Icon(Icons.logout),
             tooltip: "Logout",
             onPressed: logout,
-          )
+          ),
         ],
       ),
       body: Builder(
         builder: (context) {
           if (_selectedIndex == 0) {
-            return FoodListPage(posts: globalPostsList, currentUser: widget.currentUser);
+            return FoodListPage(
+              posts: globalPostsList,
+              currentUser: widget.currentUser,
+              selectedListingId: _selectedListingId,
+            );
           }
           if (_selectedIndex == 1) {
-            return const MapPage();
+            return MapPage(
+              onOpenPost: (listingId) {
+                setState(() {
+                  _selectedListingId = listingId;
+                  _selectedIndex = 0;
+                });
+              },
+            );
           }
           if (_selectedIndex == 2) {
             return CreatePostPage(
@@ -107,6 +119,9 @@ class _MainDashboardState extends State<MainDashboard> {
         currentIndex: _selectedIndex,
         onTap: (index) {
           setState(() {
+            if (index == 0) {
+              _selectedListingId = null;
+            }
             _selectedIndex = index;
           });
         },
