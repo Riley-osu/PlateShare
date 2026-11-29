@@ -2,6 +2,11 @@
 
 A new Flutter project.
 
+On Android, the pickup location field uses the native Android Geocoder to suggest
+formatted addresses as you type. Select a suggestion to fill the field, or enter
+an address manually if suggestions are unavailable or no match is found. Address
+suggestions are not available on other platforms.
+
 ## Getting Started
 
 This project is a starting point for a Flutter application.

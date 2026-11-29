@@ -130,6 +130,7 @@ async def create_listing(
             allergensList = aiAllergens,
             constraintsList = aiConstraints,
             ai_description = aiDescription,
+            foodConfidence = aiConfidence,
             reservedBy = ""
         )
     except Exception as e:
@@ -153,6 +154,7 @@ async def create_listing(
         "listingID": apiResponse.get("message"),
         "aiResponse": {
             "safe": aiSafe,
+            "food_confidence": aiConfidence,
             "freshness": aiFreshness,
             "expiration": aiExpiration,
             "allergens": aiAllergens,
@@ -227,6 +229,7 @@ async def update_listing(
             aiAllergens = []
             aiConstraints = []
             aiConfidence = 100
+            aiDescription = "N/A"
 
             try:
                 aiResponse = analyze_food(imageBytes)
@@ -236,6 +239,7 @@ async def update_listing(
                 aiAllergens = aiResponse.get("allergens", [])
                 aiConstraints = aiResponse.get("constraints", [])
                 aiConfidence = aiResponse.get("food_confidence", 0)
+                aiDescription = aiResponse.get("description", "N/A")
             except Exception:
                 pass
 
@@ -252,7 +256,9 @@ async def update_listing(
                 "freshness": aiFreshness,
                 "expiration": aiExpiration,
                 "allergens": aiAllergens,
-                "constraints": aiConstraints
+                "constraints": aiConstraints,
+                "ai_description": aiDescription,
+                "food_confidence": aiConfidence
             }
 
     if reservedBy is not None:
