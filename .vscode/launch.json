@@ -6,6 +6,20 @@
     "configurations": [
         
         {
+            "name": "Flutter",
+            "type": "dart",
+            "request": "launch",
+            "program": "lib/main.dart"
+        },
+        {
+            "name": "Flutter",
+            "type": "dart",
+            "request": "launch",
+            "program": "lib/main.dart"
+        },
+        
+        
+        {
             "name": "mobile",
             "cwd": "PlateShare-main(5)\\PlateShare-main\\flutter\\mobile",
             "request": "launch",

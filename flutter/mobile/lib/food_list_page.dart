@@ -9,11 +9,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 class FoodListPage extends StatefulWidget {
   final List<FoodPost> posts;
   final UserData currentUser;
+  final String? selectedListingId;
 
   const FoodListPage({
     super.key,
     required this.posts,
     required this.currentUser,
+    this.selectedListingId,
   });
 
   @override
@@ -483,16 +485,23 @@ class _FoodListPageState extends State<FoodListPage> {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final listings = snapshot.data!.docs;
+        final allListings = snapshot.data!.docs;
+        final listings = widget.selectedListingId == null
+            ? allListings
+            : allListings
+                  .where((listing) => listing.id == widget.selectedListingId)
+                  .toList();
 
         if (listings.isEmpty) {
-          return const Center(
+          return Center(
             child: Padding(
-              padding: EdgeInsets.all(24.0),
+              padding: const EdgeInsets.all(24.0),
               child: Text(
-                "No food posts available yet.\nOrganizations can create posts in the Post tab.",
+                widget.selectedListingId == null
+                    ? "No food posts available yet.\nOrganizations can create posts in the Post tab."
+                    : "This food post is no longer available.",
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.black, fontSize: 16),
+                style: const TextStyle(color: Colors.black, fontSize: 16),
               ),
             ),
           );

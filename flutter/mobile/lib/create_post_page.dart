@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'main.dart';
 import 'api_service.dart';
@@ -21,10 +25,20 @@ class CreatePostPage extends StatefulWidget {
 }
 
 class _CreatePostPageState extends State<CreatePostPage> {
+  static const _addressSearchChannel = MethodChannel(
+    'com.plateshare/address_search',
+  );
+
   var foodTypeController = TextEditingController();
   var descController = TextEditingController();
   var slotsController = TextEditingController();
   var locationController = TextEditingController();
+  final List<String> _addressSuggestions = [];
+  Timer? _addressSearchDebounce;
+  int _addressSearchRequest = 0;
+  bool _isSearchingAddresses = false;
+  bool _hasSearchedAddresses = false;
+  String? _addressSearchError;
 
   DateTime selectedDate = DateTime.now();
   TimeOfDay startTime = const TimeOfDay(hour: 12, minute: 0);
@@ -38,6 +52,77 @@ class _CreatePostPageState extends State<CreatePostPage> {
 
   bool isPublishing = false;
 
+  void _onLocationChanged(String value) {
+    _addressSearchDebounce?.cancel();
+    final request = ++_addressSearchRequest;
+    final query = value.trim();
+
+    setState(() {
+      _addressSuggestions.clear();
+      _isSearchingAddresses = false;
+      _hasSearchedAddresses = false;
+      _addressSearchError = null;
+    });
+
+    if (defaultTargetPlatform != TargetPlatform.android || query.length < 3) {
+      return;
+    }
+
+    _addressSearchDebounce = Timer(const Duration(milliseconds: 400), () {
+      _searchAddresses(query, request);
+    });
+  }
+
+  Future<void> _searchAddresses(String query, int request) async {
+    if (!mounted || request != _addressSearchRequest) return;
+
+    setState(() {
+      _isSearchingAddresses = true;
+      _hasSearchedAddresses = false;
+      _addressSearchError = null;
+    });
+
+    try {
+      final suggestions = await _addressSearchChannel.invokeListMethod<String>(
+        'searchAddresses',
+        {'query': query},
+      );
+      if (!mounted || request != _addressSearchRequest) return;
+
+      setState(() {
+        _addressSuggestions
+          ..clear()
+          ..addAll(suggestions ?? []);
+        _isSearchingAddresses = false;
+        _hasSearchedAddresses = true;
+      });
+    } on PlatformException {
+      if (!mounted || request != _addressSearchRequest) return;
+      setState(() {
+        _isSearchingAddresses = false;
+        _addressSearchError = 'Address suggestions are unavailable. You can enter the address manually.';
+      });
+    } on MissingPluginException {
+      if (!mounted || request != _addressSearchRequest) return;
+      setState(() {
+        _isSearchingAddresses = false;
+        _addressSearchError = 'Address suggestions are unavailable. You can enter the address manually.';
+      });
+    }
+  }
+
+  void _selectAddress(String address) {
+    locationController.value = TextEditingValue(
+      text: address,
+      selection: TextSelection.collapsed(offset: address.length),
+    );
+    setState(() {
+      _addressSuggestions.clear();
+      _hasSearchedAddresses = false;
+      _addressSearchError = null;
+    });
+  }
+
   DateTime _combineDateAndTime(DateTime date, TimeOfDay time) {
     return DateTime(
       date.year,
@@ -49,7 +134,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
   }
 
   // NEW: Save the food listing to Firestore
-  
+
   // Publish to Firebase and update the existing local list
   Future<void> _publishPost() async {
     if (isPublishing) return;
@@ -99,7 +184,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
           .where('ownerID', isEqualTo: user.uid)
           .limit(1)
           .get();
-    
+
 
       if (orgQuery.docs.isEmpty) {
         throw Exception('No organization found for the current user.');
@@ -110,7 +195,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
       }
 
       final organizationID = orgQuery.docs.first.id;
-      
+
       // Temporarily disabled
       if (pickedImage == null) { 
         throw Exception('Please select an image for the post.');
@@ -126,7 +211,6 @@ class _CreatePostPageState extends State<CreatePostPage> {
         location: locationController.text.trim(),
         imageFile: pickedImage!, // should be pickedImage! but temporarily allowing null for testing purposes
       );
-
 
       final postID = (response['listingID'] ??
                       response['listingId'] ??
@@ -168,6 +252,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
       }
     }
   }
+
   // Function to pick an image from gallery
   Future<void> _pickImage() async {
     final picker = ImagePicker();
@@ -222,6 +307,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
 
   @override
   void dispose() {
+    _addressSearchDebounce?.cancel();
     foodTypeController.dispose();
     descController.dispose();
     slotsController.dispose();
@@ -338,19 +424,70 @@ class _CreatePostPageState extends State<CreatePostPage> {
             ),
 
             const SizedBox(height: 15),
-            TextFormField(
-              controller: locationController,
-              decoration: const InputDecoration(
-                labelText: "Pickup Location",
-                border: OutlineInputBorder(),
-              ),
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) {
-                  return "Pickup loaction is required";
-                }
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  controller: locationController,
+                  onChanged: _onLocationChanged,
+                  decoration: InputDecoration(
+                    labelText: "Pickup Location",
+                    hintText: "Type an address to see suggestions",
+                    border: const OutlineInputBorder(),
+                    suffixIcon: _isSearchingAddresses
+                        ? const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        : const Icon(Icons.search),
+                  ),
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) {
+                      return "Pickup location is required";
+                    }
 
-                return null;
-              },
+                    return null;
+                  },
+                ),
+                if (_addressSuggestions.isNotEmpty)
+                  Card(
+                    margin: const EdgeInsets.only(top: 4),
+                    child: Column(
+                      children: [
+                        for (final address in _addressSuggestions)
+                          ListTile(
+                            dense: true,
+                            leading: const Icon(Icons.location_on_outlined),
+                            title: Text(address),
+                            onTap: () => _selectAddress(address),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (_addressSearchError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, left: 12),
+                    child: Text(
+                      _addressSearchError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontSize: 12,
+                      ),
+                    ),
+                  )
+                else if (_hasSearchedAddresses && _addressSuggestions.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6, left: 12),
+                    child: Text(
+                      'No matching addresses found. You can enter the address manually.',
+                      style: TextStyle(color: Colors.black54, fontSize: 12),
+                    ),
+                  ),
+              ],
             ),
 
             const SizedBox(height: 20),
@@ -414,26 +551,20 @@ class _CreatePostPageState extends State<CreatePostPage> {
               ),
 
               child: isPublishing
-              ? const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox (
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator (
-                      strokeWidth: 2,
-                    ),
-                  ),
+                  ? const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
 
-                  SizedBox (width: 10),
-                  Text ("Publishing...", style: TextStyle(fontSize: 16),
-                  ),
-                ],
-              )
-
-              : const Text (
-                "Publish Post", style: TextStyle(fontSize: 16),
-              ),
+                        SizedBox(width: 10),
+                        Text("Publishing...", style: TextStyle(fontSize: 16)),
+                      ],
+                    )
+                  : const Text("Publish Post", style: TextStyle(fontSize: 16)),
             ),
           ],
         ),
