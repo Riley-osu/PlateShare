@@ -99,7 +99,12 @@ class LandingScreen extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.school, size: 90, color: Colors.white),
+              Image.asset(
+                'assets/images/plate_share_logo.png',
+                width: 220,
+                height: 220,
+                fit: BoxFit.contain,
+              ),
               const SizedBox(height: 20),
               const Text(
                 "Welcome to PlateShare",

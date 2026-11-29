@@ -98,7 +98,7 @@ def generate_ListingID (organizationID: int, location: str, startTime: str, food
 
 def add_listing(foodType:str, description:str, quantity:int, location:str, organizationID:int, startTime:str, endTime:str, imageURL: str, 
                 isSafe: bool = True, freshnessScore: int = 10, expirationDays: int = 0, allergensList: Optional[List[str]] = None, 
-                constraintsList: Optional[List[str]] = None, ai_description: str = "N/A", lat: Optional[float] = None, lng: Optional[float] = None, reservedBy: Optional[str] = None) -> dict:
+                constraintsList: Optional[List[str]] = None, ai_description: str = "N/A", lat: Optional[float] = None, lng: Optional[float] = None, reservedBy: Optional[str] = None, foodConfidence: int = 100) -> dict:
     """Add a new listing to the database. Pass time as: datetime(...).isoformat()"""
     
     httpsReturn = {"status": 200, "message": "OK"}
@@ -152,6 +152,7 @@ def add_listing(foodType:str, description:str, quantity:int, location:str, organ
                 "allergens": allergensList or [],
                 "constraints": constraintsList or [],
                 "ai_description": ai_description,
+                "food_confidence": foodConfidence,
             }
         })
         return _response(200,listingID)
@@ -374,6 +375,7 @@ class Listing:
     allergensList: List[str] = field(default_factory = list)
     constraintsList: List[str] = field(default_factory = list)
     ai_description: str = "N/A"
+    foodConfidence: int = 100
     
     def __post_init__(self):
         if self.maxReservations < 1:
@@ -424,5 +426,6 @@ def create_listing(listing:Listing) -> dict:
         allergensList = listing.allergensList,
         constraintsList = listing.constraintsList,
         ai_description = listing.ai_description,
+        foodConfidence = listing.foodConfidence,
         reservedBy = listing.reservedBy
     )
