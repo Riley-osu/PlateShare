@@ -1,0 +1,3 @@
+In this folder is our unit tests. 
+Our BDD tests are our intergation tests located in '/features'. 
+Our E2E test is located '/flutter/mobile/integration_test'. The folder is called inegration_test due to flutter's way of finding tests.
